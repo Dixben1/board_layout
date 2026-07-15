@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Constructor de Layout de Tableros</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = { darkMode: 'class', }
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style type="text/tailwindcss">
+        .tool-btn { 
+            @apply p-2 rounded hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-gray-700 dark:text-gray-300 w-full; 
+        }
+        .tool-btn.active { 
+            @apply bg-blue-100 dark:bg-slate-800 text-blue-700 dark:text-blue-400 border border-blue-300 dark:border-slate-500; 
+        }
+        .submenu { 
+            @apply hidden flex-col gap-1 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-600 p-1 rounded mt-1; 
+        }
+        .submenu-btn { 
+            @apply text-left text-[11px] p-1.5 hover:bg-blue-100 dark:hover:bg-slate-700 rounded text-gray-700 dark:text-gray-300 w-full whitespace-nowrap; 
+        }
+        .tool-group:hover .submenu { 
+            @apply flex absolute z-50 left-full top-0 ml-1 shadow-lg bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600; 
+        }
+    </style>
+
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="h-screen text-sm bg-gray-100 dark:bg-slate-900 transition-colors">
+
+    <div id="main-workspace" class="h-full flex overflow-hidden">
+        
+        <!-- BARRA LATERAL IZQUIERDA -->
+        <div id="sidebar-left" class="w-32 bg-white dark:bg-slate-900 border-r border-gray-300 dark:border-slate-700 shadow-md flex flex-col items-center py-2 z-10 overflow-visible shrink-0 transition-all duration-300 pb-10">
+            <div class="mb-4 font-bold text-gray-800 dark:text-gray-100 text-sm text-center px-1 border-b dark:border-slate-700 pb-2 w-full">LAYOUT<br>TABLEROS</div>
+            
+            <div class="flex flex-col gap-2 w-full px-2">
+                
+                <div class="tool-group w-full relative bg-gray-50 dark:bg-slate-800 p-1.5 rounded border border-gray-200 dark:border-slate-700">
+                    <button class="tool-btn bg-white dark:bg-slate-900">
+                        <i data-lucide="move" class="w-5 h-5"></i><span>Acción</span>
+                    </button>
+                    <div class="submenu min-w-[120px] p-2 gap-1">
+                        <button id="btn-select" class="tool-btn active" onclick="setMode('select', this)">
+                            <i data-lucide="mouse-pointer-2" class="w-5 h-5"></i><span>Selección</span>
+                        </button>
+                        <button id="btn-pan" class="tool-btn" onclick="setMode('pan', this)">
+                            <i data-lucide="hand" class="w-5 h-5"></i><span>Mover Vista</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="tool-group w-full relative bg-gray-50 dark:bg-slate-800 p-1.5 rounded border border-gray-200 dark:border-slate-700">
+                    <button class="tool-btn bg-white dark:bg-slate-900" id="btn-duct-group">
+                        <i data-lucide="layout-template" class="w-5 h-5"></i><span>Estructura</span>
+                    </button>
+                    <div class="submenu min-w-[140px] p-2 gap-1">
+                        <div class="w-full text-[10px] font-bold text-gray-500 dark:text-gray-400 border-b dark:border-slate-700 pb-1 mb-1">Riel DIN</div>
+                        <button class="submenu-btn" onclick="setMode('draw-rail', document.getElementById('btn-duct-group'), {w: 35, d: 7.5})">Riel 35x7.5</button>
+                        <button class="submenu-btn" onclick="setMode('draw-rail', document.getElementById('btn-duct-group'), {w: 35, d: 15})">Riel 35x15</button>
+                        
+                        <div class="w-full text-[10px] font-bold text-gray-500 dark:text-gray-400 border-b dark:border-slate-700 pb-1 mb-1 mt-2">Canaletas</div>
+                        <button class="submenu-btn" onclick="setMode('draw-duct', document.getElementById('btn-duct-group'), {w: 25, d: 40})">Canaleta 25x40</button>
+                        <button class="submenu-btn" onclick="setMode('draw-duct', document.getElementById('btn-duct-group'), {w: 25, d: 60})">Canaleta 25x60</button>
+                        <button class="submenu-btn" onclick="setMode('draw-duct', document.getElementById('btn-duct-group'), {w: 40, d: 40})">Canaleta 40x40</button>
+                        <button class="submenu-btn" onclick="setMode('draw-duct', document.getElementById('btn-duct-group'), {w: 40, d: 60})">Canaleta 40x60</button>
+                    </div>
+                </div>
+
+                <div class="tool-group w-full relative bg-gray-50 dark:bg-slate-800 p-1.5 rounded border border-gray-200 dark:border-slate-700">
+                    <button class="tool-btn bg-white dark:bg-slate-900">
+                        <i data-lucide="server" class="w-5 h-5"></i><span>Borneras</span>
+                    </button>
+                    <div class="submenu min-w-[150px] p-2 gap-2">
+                        <div class="flex gap-1 w-full justify-between">
+                            <button class="tool-btn px-1 py-2 flex-1 bg-white dark:bg-slate-900" onclick="addTerminal('2pisos_msup')" title="2 Pisos Macho Arriba">
+                                <div class="w-full flex flex-col items-center mb-1">
+                                    <div class="w-3 h-1 bg-gray-400 dark:bg-gray-500 mb-[1px]"></div>
+                                    <div class="w-4 h-3 bg-[#DCDAD2] border border-gray-500 rounded-sm"></div>
+                                </div>
+                                <span class="text-[9px] leading-tight text-center">2P<br>(M.Sup)</span>
+                            </button>
+                            <button class="tool-btn px-1 py-2 flex-1 bg-white dark:bg-slate-900" onclick="addTerminal('2pisos_minf')" title="2 Pisos Macho Abajo">
+                                <div class="w-full flex flex-col items-center mb-1">
+                                    <div class="w-4 h-3 bg-[#DCDAD2] border border-gray-500 rounded-sm mb-[1px]"></div>
+                                    <div class="w-3 h-1 bg-gray-400 dark:bg-gray-500"></div>
+                                </div>
+                                <span class="text-[9px] leading-tight text-center">2P<br>(M.Inf)</span>
+                            </button>
+                        </div>
+                        <div class="flex gap-1 w-full justify-between">
+                            <button class="tool-btn px-1 py-2 flex-1 bg-white dark:bg-slate-900" onclick="addTerminal('3vias')" title="3 Vías (2 Arriba, 1 Abajo)">
+                                <div class="w-full flex flex-col items-center mb-1">
+                                    <div class="w-4 h-1 bg-gray-400 dark:bg-gray-500 mb-[1px]"></div>
+                                    <div class="w-4 h-3 bg-[#DCDAD2] border border-gray-500 rounded-sm"></div>
+                                </div>
+                                <span class="text-[9px] leading-tight text-center">3V<br>(2 Sup)</span>
+                            </button>
+                            <button class="tool-btn px-1 py-2 flex-1 bg-white dark:bg-slate-900" onclick="addTerminal('3vias_inv')" title="3 Vías (1 Arriba, 2 Abajo)">
+                                <div class="w-full flex flex-col items-center mb-1">
+                                    <div class="w-4 h-3 bg-[#DCDAD2] border border-gray-500 rounded-sm mb-[1px]"></div>
+                                    <div class="w-4 h-1 bg-gray-400 dark:bg-gray-500"></div>
+                                </div>
+                                <span class="text-[9px] leading-tight text-center">3V<br>(2 Inf)</span>
+                            </button>
+                        </div>
+                        <button class="tool-btn bg-white dark:bg-slate-900 w-full" onclick="addTerminal('2pisos_gnd')" title="2 Pisos Tierra">
+                            <div class="w-6 h-5 bg-[#34D399] border border-gray-600 rounded-sm mb-1 flex flex-col justify-between py-0.5 items-center">
+                                <div class="w-2 h-0.5 bg-green-800"></div><div class="w-2 h-0.5 bg-green-800"></div>
+                            </div>
+                            <span>2 P. GND</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="tool-group w-full relative bg-gray-50 dark:bg-slate-800 p-1.5 rounded border border-gray-200 dark:border-slate-700">
+                    <button class="tool-btn bg-white dark:bg-slate-900">
+                        <i data-lucide="puzzle" class="w-5 h-5"></i><span>Accesorios</span>
+                    </button>
+                    <div class="submenu min-w-[140px] p-2 gap-1">
+                        <div class="flex gap-1 w-full justify-between mb-1">
+                            <button class="tool-btn px-1 py-2 flex-1 bg-white dark:bg-slate-900" onclick="addTerminal('tapa')" title="Separador">
+                                <div class="w-1 h-4 bg-[#DCDAD2] mb-1 border border-gray-400"></div>Tapa
+                            </button>
+                        </div>
+                        <div class="flex gap-1 w-full justify-between">
+                            <button class="tool-btn px-1 py-2 flex-1 bg-white dark:bg-slate-900" onclick="addTerminal('tope_inicio')" title="Tope Inicio (Con Dekafix)">
+                                <div class="w-3 h-4 bg-[#C7C5BB] mb-1 border border-gray-500"></div>Tope In.
+                            </button>
+                            <button class="tool-btn px-1 py-2 flex-1 bg-white dark:bg-slate-900" onclick="addTerminal('tope_final')" title="Tope Final (Sin Dekafix)">
+                                <div class="w-3 h-4 bg-[#C7C5BB] mb-1 border border-gray-500"></div>Tope Fin.
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tool-group w-full relative bg-gray-50 dark:bg-slate-800 p-1.5 rounded border border-gray-200 dark:border-slate-700">
+                    <button class="tool-btn bg-white dark:bg-slate-900">
+                        <i data-lucide="git-merge" class="w-5 h-5"></i><span>Conexiones</span>
+                    </button>
+                    <div class="submenu min-w-[150px] p-2 gap-2">
+                        <div class="w-full text-center text-[10px] font-bold text-gray-500 dark:text-gray-400 mb-1 leading-tight">Puentes (Borneras)</div>
+                        <div class="flex gap-1 w-full justify-between mb-2 border-b dark:border-slate-700 pb-2">
+                            <button class="tool-btn px-1 py-1.5 flex-1 bg-yellow-100 dark:bg-yellow-900 border border-yellow-300" onclick="addPuente('arriba')">Piso Sup.</button>
+                            <button class="tool-btn px-1 py-1.5 flex-1 bg-yellow-100 dark:bg-yellow-900 border border-yellow-300" onclick="addPuente('abajo')">Piso Inf.</button>
+                        </div>
+                        <div class="w-full text-center text-[10px] font-bold text-gray-500 dark:text-gray-400 mb-1 leading-tight">Puentes (Borneras)</div>
+                        <div class="flex gap-1 w-full justify-between mb-2 border-b dark:border-slate-700 pb-2">
+                            <button class="tool-btn px-1 py-1.5 flex-1 bg-yellow-100 dark:bg-yellow-900 border border-yellow-300" onclick="addPuente('arriba')">Sup.</button>
+                            <button class="tool-btn px-1 py-1.5 flex-1 bg-yellow-100 dark:bg-yellow-900 border border-yellow-300" onclick="addPuente('medio')">Med.</button>
+                            <button class="tool-btn px-1 py-1.5 flex-1 bg-yellow-100 dark:bg-yellow-900 border border-yellow-300" onclick="addPuente('abajo')">Inf.</button>
+                        </div>
+                        <div class="w-full text-center text-[10px] font-bold text-gray-500 dark:text-gray-400 mb-1 leading-tight">Peines (Protecciones)</div>
+                        <div class="flex gap-1 w-full justify-between">
+                            <button class="tool-btn px-1 py-1.5 flex-1 bg-orange-100 dark:bg-orange-900 border border-orange-300" onclick="addPeine('arriba')">Por Arriba</button>
+                            <button class="tool-btn px-1 py-1.5 flex-1 bg-orange-100 dark:bg-orange-900 border border-orange-300" onclick="addPeine('abajo')">Por Abajo</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tool-group w-full relative bg-blue-50 dark:bg-slate-800 p-1.5 rounded border border-blue-200 dark:border-slate-700">
+                    <button class="tool-btn bg-white dark:bg-slate-900" id="btn-draw-wire" onclick="setMode('draw-wire', this)">
+                        <i data-lucide="pen-tool" class="w-5 h-5 text-blue-600 dark:text-blue-400"></i>
+                        <span class="font-bold text-blue-700 dark:text-blue-300">Cable Manual</span>
+                    </button>
+                </div>
+
+                <hr class="my-0.5 border-gray-200 dark:border-slate-700 w-full">
+
+                <div class="tool-group w-full relative bg-gray-50 dark:bg-slate-800 p-1.5 rounded border border-gray-200 dark:border-slate-700">
+                    <button class="tool-btn bg-white dark:bg-slate-900">
+                        <i data-lucide="cpu" class="w-5 h-5"></i><span>Equipos</span>
+                    </button>
+                    <div class="submenu min-w-[170px] p-2 gap-2">
+                        <div class="w-full text-center text-[10px] font-bold text-gray-500 dark:text-gray-400 mb-1 leading-tight">Redes y Señales</div>
+                        <div class="flex gap-1 w-full justify-between mb-2 border-b dark:border-slate-700 pb-2">
+                            <button class="tool-btn px-1 py-1 flex-1 bg-white dark:bg-slate-900" onclick="addSwitch('switch_5p')" title="Switch Ethernet 5 Puertos">
+                                <div class="w-5 h-6 bg-[#262626] border border-[#171717] rounded-sm mb-1 flex flex-col items-end py-0.5 px-0.5 gap-[1px]">
+                                    <div class="w-2.5 h-[2px] bg-gray-300 rounded-[1px]"></div>
+                                    <div class="w-2.5 h-[2px] bg-gray-300 rounded-[1px]"></div>
+                                    <div class="w-2.5 h-[2px] bg-gray-300 rounded-[1px]"></div>
+                                </div>
+                                <span class="text-[9px]">Switch</span>
+                            </button>
+                            <button class="tool-btn px-1 py-1 flex-1 bg-white dark:bg-slate-900" onclick="addConverter('converter')" title="Convertidor de Señal">
+                                <div class="w-4 h-6 bg-slate-700 border border-slate-600 rounded-sm mb-1 flex flex-col justify-between items-center py-[2px]">
+                                    <div class="w-3 h-[2px] bg-orange-500 rounded-[1px]"></div>
+                                    <div class="w-3 h-[2px] bg-white border border-gray-300 rounded-[1px]"></div>
+                                    <div class="w-3 h-[2px] bg-gray-400 rounded-[1px] mt-auto"></div>
+                                </div>
+                                <span class="text-[9px]">Convertidor</span>
+                            </button>
+                        </div>
+                        <div class="w-full text-center text-[10px] font-bold text-gray-500 dark:text-gray-400 mb-1 leading-tight">Fuentes (G)</div>
+                        <div class="flex gap-1 w-full justify-between">
+                            <button class="tool-btn px-1 py-1.5 flex-1 bg-white dark:bg-slate-900" onclick="addPowerSupply('24v')" title="Fuente 24V">
+                                <span class="font-bold text-blue-600 dark:text-blue-400">24V</span>
+                            </button>
+                            <button class="tool-btn px-1 py-1.5 flex-1 bg-white dark:bg-slate-900" onclick="addPowerSupply('48v')" title="Fuente 48V">
+                                <span class="font-bold text-orange-600 dark:text-orange-400">48V</span>
+                            </button>
+                        </div>
+                        <div class="tool-group w-full relative bg-gray-50 dark:bg-slate-800 p-1.5 rounded border border-gray-200 dark:border-slate-700">
+                            <button class="tool-btn bg-white dark:bg-slate-900">
+                                <i data-lucide="thermometer" class="w-5 h-5"></i><span>Clima</span>
+                            </button>
+                            <div class="submenu min-w-[140px] p-2 gap-2">
+                                <button class="tool-btn px-1 py-1.5 flex-1 bg-white dark:bg-slate-900 border border-red-200" onclick="addClimateControl('termostato')" title="Termostato">
+                                    <span class="font-bold text-red-600">Termostato (°C)</span>
+                                </button>
+                                <button class="tool-btn px-1 py-1.5 flex-1 bg-white dark:bg-slate-900 border border-blue-200 mt-1" onclick="addClimateControl('hidrostato')" title="Hidrostato">
+                                    <span class="font-bold text-sky-500">Hidrostato (%)</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tool-group w-full relative bg-gray-50 dark:bg-slate-800 p-1.5 rounded border border-gray-200 dark:border-slate-700">
+                    <button class="tool-btn bg-white dark:bg-slate-900">
+                        <i data-lucide="zap" class="w-5 h-5"></i><span>Relés (KA)</span>
+                    </button>
+                    <div class="submenu min-w-[170px] p-2 gap-2">
+                        <div class="w-full text-center text-[10px] font-bold text-gray-500 dark:text-gray-400 mb-1 leading-tight">Top (Normal / Invertido)</div>
+                        <div class="flex gap-1 w-full justify-between mb-1">
+                            <button class="tool-btn px-1 py-1.5 flex-1 bg-white dark:bg-slate-900" onclick="addRelay('rele_2c_top')" title="2 Col Top">2C</button>
+                            <button class="tool-btn px-1 py-1.5 flex-1 bg-white dark:bg-slate-900" onclick="addRelay('rele_2c_top_inv')" title="2 Col Top (Al Revés)">2C Inv</button>
+                        </div>
+                        <div class="flex gap-1 w-full justify-between mb-2 border-b dark:border-slate-700 pb-2">
+                            <button class="tool-btn px-1 py-1.5 flex-1 bg-white dark:bg-slate-900" onclick="addRelay('rele_4c_top')" title="4 Col Top">4C</button>
+                            <button class="tool-btn px-1 py-1.5 flex-1 bg-white dark:bg-slate-900" onclick="addRelay('rele_4c_top_inv')" title="4 Col Top (Al Revés)">4C Inv</button>
+                        </div>
+                        <div class="w-full text-center text-[10px] font-bold text-gray-500 dark:text-gray-400 mb-1 leading-tight">Split (Normal / Invertido)</div>
+                        <div class="flex gap-1 w-full justify-between mb-1">
+                            <button class="tool-btn px-1 py-1.5 flex-1 bg-white dark:bg-slate-900" onclick="addRelay('rele_2c_split')" title="2 Col Split">2C</button>
+                            <button class="tool-btn px-1 py-1.5 flex-1 bg-white dark:bg-slate-900" onclick="addRelay('rele_2c_split_inv')" title="2 Col Split (Al Revés)">2C Inv</button>
+                        </div>
+                        <div class="flex gap-1 w-full justify-between">
+                            <button class="tool-btn px-1 py-1.5 flex-1 bg-white dark:bg-slate-900" onclick="addRelay('rele_4c_split')" title="4 Col Split">4C</button>
+                            <button class="tool-btn px-1 py-1.5 flex-1 bg-white dark:bg-slate-900" onclick="addRelay('rele_4c_split_inv')" title="4 Col Split (Al Revés)">4C Inv</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tool-group w-full relative bg-gray-50 dark:bg-slate-800 p-1.5 rounded border border-gray-200 dark:border-slate-700">
+                    <button class="tool-btn bg-white dark:bg-slate-900">
+                        <i data-lucide="shield" class="w-5 h-5"></i><span>Protecciones</span>
+                    </button>
+                    <div class="submenu min-w-[150px] p-2 gap-2">
+                        <div class="w-full text-center text-[10px] font-bold text-gray-500 dark:text-gray-400 mb-1 leading-tight">Supresor (F)</div>
+                        <div class="flex gap-1 w-full justify-between mb-2 border-b dark:border-slate-700 pb-2">
+                            <button class="tool-btn px-1 py-2 flex-1 bg-white dark:bg-slate-900" onclick="addSupresor('supresor_norm')" title="Supresor (Normal)">
+                                <div class="w-6 h-6 bg-slate-800 border border-slate-600 rounded-sm mb-1 flex items-center justify-center p-[2px] gap-[1px]">
+                                    <div class="w-1.5 h-4 bg-orange-400 rounded-sm"></div>
+                                    <div class="w-1.5 h-4 bg-orange-400 rounded-sm"></div>
+                                    <div class="w-1.5 h-4 bg-orange-400 rounded-sm"></div>
+                                </div>
+                                <span class="text-[9px] leading-tight text-center">Normal</span>
+                            </button>
+                            <button class="tool-btn px-1 py-2 flex-1 bg-white dark:bg-slate-900" onclick="addSupresor('supresor_inv')" title="Supresor (Invertido)">
+                                <div class="w-6 h-6 bg-slate-800 border border-slate-600 rounded-sm mb-1 flex items-center justify-center p-[2px] gap-[1px] rotate-180">
+                                    <div class="w-1.5 h-4 bg-orange-400 rounded-sm"></div>
+                                    <div class="w-1.5 h-4 bg-orange-400 rounded-sm"></div>
+                                    <div class="w-1.5 h-4 bg-orange-400 rounded-sm"></div>
+                                </div>
+                                <span class="text-[9px] leading-tight text-center">Invertido</span>
+                            </button>
+                        </div>
+                        <div class="w-full text-center text-[10px] font-bold text-gray-500 dark:text-gray-400 mb-1 leading-tight">Termomagnético (Q)</div>
+                        <div class="flex gap-1 w-full justify-between">
+                            <button class="tool-btn px-1 py-2 flex-1 bg-white dark:bg-slate-900" onclick="addBreaker('breaker_2p')" title="Termomagnético 2 Polos">
+                                <div class="w-5 h-6 bg-gray-300 border border-gray-400 rounded-sm mb-1 flex items-center justify-center"><div class="w-3 h-2 bg-slate-800"></div></div>
+                                <span>2 Polos</span>
+                            </button>
+                            <button class="tool-btn px-1 py-2 flex-1 bg-white dark:bg-slate-900" onclick="addBreaker('breaker_3p')" title="Termomagnético 3 Polos">
+                                <div class="w-6 h-6 bg-gray-300 border border-gray-400 rounded-sm mb-1 flex items-center justify-center"><div class="w-4 h-2 bg-slate-800"></div></div>
+                                <span>3 Polos</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tool-group w-full relative bg-gray-50 dark:bg-slate-800 p-1.5 rounded border border-gray-200 dark:border-slate-700">
+                    <button class="tool-btn bg-white dark:bg-slate-900">
+                        <i data-lucide="cpu" class="w-5 h-5"></i><span>PLCs</span>
+                    </button>
+                    <div class="submenu p-2 gap-2 shadow-2xl !top-auto !bottom-0" style="width: 240px; max-height: 70vh; overflow-y: auto;">
+                        
+                        <div class="text-[10px] font-black text-gray-400 uppercase tracking-wider mb-1 border-b dark:border-slate-600 pb-1 shrink-0">Micro800 (Allen-Bradley)</div>
+                        
+                        <button class="tool-btn px-2 py-1.5 text-left bg-white dark:bg-slate-900 border border-green-200 dark:border-green-800 w-full shrink-0" onclick="addController('Micro820_20AWB')">
+                            <span class="font-bold text-green-700 dark:text-green-500 text-xs">Micro820 (20AWB)</span>
+                        </button>
+                        <button class="tool-btn px-2 py-1.5 text-left bg-white dark:bg-slate-900 border border-green-200 dark:border-green-800 w-full mt-1 shrink-0" onclick="addController('Micro850_24QWB')">
+                            <span class="font-bold text-green-700 dark:text-green-500 text-xs">Micro850 (24QWB)</span>
+                        </button>
+                        
+                        <button class="tool-btn px-2 py-1.5 text-left bg-white dark:bg-slate-900 border border-dashed border-green-400 w-full mt-1 shrink-0" onclick="addController('2080_IF2')">
+                            <span class="font-bold text-green-600 dark:text-green-400 text-[11px]">Plugin 2080-IF2</span>
+                        </button>
+                        <button class="tool-btn px-2 py-1.5 text-left bg-white dark:bg-slate-900 border border-dashed border-green-400 w-full mt-1 shrink-0" onclick="addController('2080_IF4')">
+                            <span class="font-bold text-green-600 dark:text-green-400 text-[11px]">Plugin 2080-IF4</span>
+                        </button>
+                        
+                        <button class="tool-btn px-2 py-1.5 text-left bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-600 w-full mt-1 shrink-0" onclick="addController('2085_IQ16')">
+                            <span class="font-bold text-gray-600 dark:text-gray-300 text-[11px]">Módulo 2085-IQ16</span>
+                        </button>
+
+                        <div class="text-[10px] font-black text-gray-400 uppercase tracking-wider mt-3 mb-1 border-b dark:border-slate-600 pb-1 shrink-0">Modicon (Schneider)</div>
+                        
+                        <button class="tool-btn px-2 py-1.5 text-left bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 w-full shrink-0" onclick="addController('TM221CE16T')">
+                            <span class="font-bold text-slate-700 dark:text-slate-300 text-xs">TM221CE16T</span>
+                        </button>
+                        <button class="tool-btn px-2 py-1.5 text-left bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 w-full mt-1 shrink-0" onclick="addController('TM251MESC')">
+                            <span class="font-bold text-slate-700 dark:text-slate-300 text-xs">TM251MESC</span>
+                        </button>
+                        <button class="tool-btn px-2 py-1.5 text-left bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 w-full mt-1 shrink-0" onclick="addController('TM200C16R')">
+                            <span class="font-bold text-slate-700 dark:text-slate-300 text-xs">TM200C16R</span>
+                        </button>
+                        <button class="tool-btn px-2 py-1.5 text-left bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 w-full mt-1 shrink-0" onclick="addController('TM200CE24R')">
+                            <span class="font-bold text-slate-700 dark:text-slate-300 text-xs">TM200CE24R</span>
+                        </button>
+                        <button class="tool-btn px-2 py-1.5 text-left bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 w-full mt-1 shrink-0" onclick="addController('TM200CE40R')">
+                            <span class="font-bold text-slate-700 dark:text-slate-300 text-xs">TM200CE40R</span>
+                        </button>
+                        
+                        <button class="tool-btn px-2 py-1.5 text-left bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-600 w-full mt-1 shrink-0" onclick="addController('TM3DI16')">
+                            <span class="font-bold text-gray-600 dark:text-gray-300 text-[11px]">Módulo TM3DI16</span>
+                        </button>
+                        <button class="tool-btn px-2 py-1.5 text-left bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-600 w-full mt-1 shrink-0" onclick="addController('TM3DQ16R')">
+                            <span class="font-bold text-gray-600 dark:text-gray-300 text-[11px]">Módulo TM3DQ16R</span>
+                        </button>
+                        <button class="tool-btn px-2 py-1.5 text-left bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-600 w-full mt-1 shrink-0" onclick="addController('TM3AI8')">
+                            <span class="font-bold text-gray-600 dark:text-gray-300 text-[11px]">Módulo TM3AI8</span>
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- PANEL CENTRAL -->
+        <div class="flex-1 flex flex-col relative bg-transparent overflow-hidden min-w-0">
+            <!-- PANEL SUPERIOR -->
+            <div class="h-10 bg-white dark:bg-slate-900 border-b border-gray-300 dark:border-slate-700 flex items-center justify-between px-4 shadow-sm z-10 shrink-0 transition-colors">
+    
+                <div class="flex gap-4 items-center">
+                    <button onclick="toggleSidebar()" class="text-gray-500 hover:text-blue-600 dark:text-gray-400 dark:hover:text-blue-400 transition-colors cursor-pointer" title="Ocultar/Mostrar Menú">
+                        <i data-lucide="menu" class="w-5 h-5"></i>
+                    </button>
+
+                    <span class="text-sm font-semibold text-gray-600 dark:text-gray-300">Modo: <span id="current-mode-display" class="text-blue-600 dark:text-blue-400 font-bold">Selección</span></span>
+                    <!-- AÑADE EL ID "mode-hint-display" EN ESTA LÍNEA -->
+                    <span id="mode-hint-display" class="text-xs text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-slate-800 px-2 py-1 rounded flex items-center gap-1 border dark:border-slate-700 font-medium">
+                        <i data-lucide="mouse" class="w-3 h-3"></i> <span>Arrastra para seleccionar (Atajo: V | Mantén Espacio para Mover)</span>
+                    </span>
+                </div>
+                
+                <div class="flex items-center gap-2">
+                    <button onclick="exportarDekafix()" class="bg-indigo-600 dark:bg-indigo-700 text-white text-xs font-bold px-3 py-1.5 rounded hover:bg-indigo-700 dark:hover:bg-indigo-600 flex items-center gap-2 shadow-sm transition-colors">
+                        <i data-lucide="tags" class="w-4 h-4"></i> Dekafix
+                    </button>
+                    
+                    <button onclick="exportarBOM()" class="bg-emerald-600 dark:bg-emerald-700 text-white text-xs font-bold px-3 py-1.5 rounded hover:bg-emerald-700 dark:hover:bg-emerald-600 flex items-center gap-2 shadow-sm transition-colors">
+                        <i data-lucide="table" class="w-4 h-4"></i> Exportar BOM
+                    </button>
+                    
+                    <button onclick="cargarProyecto()" class="bg-gray-200 dark:bg-slate-700 text-gray-800 dark:text-gray-200 text-xs font-bold px-3 py-1.5 rounded hover:bg-gray-300 dark:hover:bg-slate-600 flex items-center gap-2 shadow-sm transition-colors">
+                        <i data-lucide="folder-open" class="w-4 h-4"></i> Abrir
+                    </button>
+                    
+                    <button onclick="guardarProyecto()" class="bg-blue-600 dark:bg-blue-700 text-white text-xs font-bold px-3 py-1.5 rounded hover:bg-blue-700 dark:hover:bg-blue-600 flex items-center gap-2 shadow-sm transition-colors">
+                        <i data-lucide="save" class="w-4 h-4"></i> Guardar
+                    </button>
+
+                    <button onclick="toggleTapasCanaletas()" class="bg-amber-500 text-white text-xs font-bold px-3 py-1.5 rounded hover:bg-amber-600 flex items-center gap-2 shadow-sm transition-colors">
+                        <i data-lucide="layers" class="w-4 h-4" id="icon-tapas"></i> <span id="text-tapas">Ocultar Tapas</span>
+                    </button>
+
+                    <button onclick="toggleCanvasTheme()" class="bg-gray-700 text-white text-xs font-bold px-3 py-1.5 rounded hover:bg-gray-800 flex items-center gap-2 shadow-sm transition-colors" id="btn-theme">
+                        <i data-lucide="moon" class="w-4 h-4"></i> Modo Oscuro
+                    </button>
+                    
+                    <button onclick="toggleShortcuts()" class="bg-gray-400 dark:bg-slate-600 text-white text-xs font-bold px-3 py-1.5 rounded hover:bg-gray-500 dark:hover:bg-slate-500 flex items-center gap-2 shadow-sm transition-colors">
+                        <i data-lucide="help-circle" class="w-4 h-4"></i> Atajos
+                    </button>
+
+                    <button onclick="exportarAImagen()" class="bg-slate-600 dark:bg-slate-700 text-white text-xs font-bold px-3 py-1.5 rounded hover:bg-slate-700 dark:hover:bg-slate-600 flex items-center gap-2 shadow-sm transition-colors">
+                        <i data-lucide="image" class="w-4 h-4"></i> Exportar PNG
+                    </button>
+                </div>
+            </div>
+            <!-- CANVAS -->
+            <div id="canvas-container" class="flex-1 relative cursor-default min-w-0 min-h-0">
+                <canvas id="panel-canvas"></canvas>
+            </div>
+            <!-- PANEL INFERIOR -->
+            <div id="wiring-panel" class="absolute bottom-0 left-0 w-full h-80 bg-white dark:bg-slate-900 border-t border-gray-300 dark:border-slate-700 flex flex-col z-20 transition-transform duration-300 translate-y-full shadow-[0_-10px_15px_-3px_rgba(0,0,0,0.1)]">
+    
+                <button onclick="toggleWiringPanel()" class="absolute -top-8 left-1/2 transform -translate-x-1/2 h-8 px-6 bg-white dark:bg-slate-900 border border-gray-300 dark:border-slate-700 border-b-0 rounded-t-xl shadow-[0_-4px_6px_rgba(0,0,0,0.05)] flex items-center justify-center gap-2 cursor-pointer text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors group">
+                    <i data-lucide="git-merge" class="w-4 h-4 group-hover:scale-110 transition-transform"></i>
+                    <span class="text-xs font-bold">Cableado (P2P)</span>
+                    <span id="badge-pending-tab" class="bg-red-500 text-white rounded-full px-1.5 py-0.5 text-[9px] hidden">0</span>
+                </button>
+
+                <div class="h-10 bg-gray-100 dark:bg-slate-800 border-b border-gray-200 dark:border-slate-700 flex justify-between items-center px-4 shrink-0">
+                    <div class="flex gap-4 h-full">
+                        <button class="text-xs font-bold px-4 h-full border-b-2 border-blue-600 text-blue-600 dark:text-blue-400">Tabla de Cableado (P2P)</button>
+                        <button class="text-xs font-bold px-4 h-full border-b-2 border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">Equipos Pendientes <span id="badge-pending" class="bg-red-500 text-white rounded-full px-1.5 py-0.5 text-[9px] ml-1 hidden">0</span></button>
+                    </div>
+                    
+                    <div class="flex items-center gap-3">
+                        <button onclick="WireManager.exportarGuiaP2P()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold px-2 py-1 rounded flex items-center gap-1 transition-colors shadow-sm">
+                            <i data-lucide="sheet" class="w-3 h-3"></i> Exportar PDF / Excel
+                        </button>
+                        
+                        <button onclick="toggleWiringPanel()" class="text-gray-500 hover:text-red-500 transition-colors" title="Cerrar Panel">
+                            <i data-lucide="x" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex-1 flex overflow-hidden">
+                    <div class="w-72 border-r border-gray-200 dark:border-slate-700 p-3 bg-gray-50 dark:bg-slate-800/50 flex flex-col gap-2 overflow-y-auto">
+                        <h4 class="text-xs font-bold text-gray-700 dark:text-gray-300 mb-1 border-b dark:border-slate-600 pb-1">Insertar Conexión</h4>
+                        
+                        <div class="flex gap-2">
+                            <input type="text" id="wire-orig-eq" placeholder="Eq. Origen (Ej. X19)" class="w-1/2 text-xs p-1.5 border rounded dark:bg-slate-700 dark:border-slate-600 dark:text-white uppercase font-mono">
+                            <input type="text" id="wire-orig-ter" placeholder="Borne (Ej. 1)" class="w-1/2 text-xs p-1.5 border rounded dark:bg-slate-700 dark:border-slate-600 dark:text-white uppercase font-mono">
+                        </div>
+                        <div class="flex justify-center text-gray-400"><i data-lucide="arrow-down" class="w-3 h-3"></i></div>
+                        <div class="flex gap-2">
+                            <input type="text" id="wire-dest-eq" placeholder="Eq. Destino (Ej. KA1)" class="w-1/2 text-xs p-1.5 border rounded dark:bg-slate-700 dark:border-slate-600 dark:text-white uppercase font-mono">
+                            <input type="text" id="wire-dest-ter" placeholder="Borne (Ej. A2)" class="w-1/2 text-xs p-1.5 border rounded dark:bg-slate-700 dark:border-slate-600 dark:text-white uppercase font-mono">
+                        </div>
+                        
+                        <div class="flex gap-2 mt-1">
+                            <select id="wire-color" class="w-1/2 text-xs p-1.5 border rounded dark:bg-slate-700 dark:border-slate-600 dark:text-white">
+                                <option value="#ef4444">Rojo (220VAC)</option>
+                                <option value="#3b82f6" selected>Azul (24VDC)</option>
+                                <option value="#22c55e">Verde/Amarillo (PE)</option>
+                                <option value="#000000">Negro (Fuerza)</option>
+                            </select>
+                            <select id="wire-gauge" class="w-1/2 text-xs p-1.5 border rounded dark:bg-slate-700 dark:border-slate-600 dark:text-white">
+                                <option value="1.0">1.0 mm²</option>
+                                <option value="1.5">1.5 mm²</option>
+                                <option value="2.5">2.5 mm²</option>
+                            </select>
+                        </div>
+                        
+                        <button onclick="WireManager.uiAddConnection()" class="w-full mt-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold py-2 rounded transition-colors shadow-sm">
+                            <i data-lucide="plus" class="w-3 h-3 inline-block mr-1"></i> Agregar Cable
+                        </button>
+                    </div>
+
+                    <div class="flex-1 overflow-auto bg-white dark:bg-slate-900 relative">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead class="sticky top-0 bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300 shadow-sm">
+                                <tr>
+                                    <th class="p-2 border-b dark:border-slate-700 w-8 text-center">#</th>
+                                    <th class="p-2 border-b dark:border-slate-700">Eq. Origen</th>
+                                    <th class="p-2 border-b dark:border-slate-700">Borne</th>
+                                    <th class="p-2 border-b dark:border-slate-700 text-center">Cable</th>
+                                    <th class="p-2 border-b dark:border-slate-700">Borne</th>
+                                    <th class="p-2 border-b dark:border-slate-700">Eq. Destino</th>
+                                    <th class="p-2 border-b dark:border-slate-700 text-center">Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody id="wire-table-body" class="divide-y divide-gray-100 dark:divide-slate-800 dark:text-gray-300">
+                                </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PANEL PROPIEDADES -->
+
+        <div id="properties-wrapper" class="relative transition-all duration-300 ease-in-out shrink-0 flex w-64 -mr-64 z-20">
+    
+            <button onclick="togglePropertiesPanel()" class="absolute -left-8 top-16 w-8 bg-white dark:bg-slate-900 border border-gray-300 dark:border-slate-700 border-r-0 rounded-l-md py-4 shadow-[-4px_0_6px_rgba(0,0,0,0.05)] flex flex-col items-center gap-3 cursor-pointer text-gray-500 hover:text-blue-600 dark:text-gray-400 dark:hover:text-blue-400 transition-colors group">
+                <i data-lucide="sliders" class="w-4 h-4 group-hover:scale-110 transition-transform"></i>
+                <span class="text-[11px] font-bold tracking-widest text-gray-700 dark:text-gray-300 group-hover:text-blue-600 dark:group-hover:text-blue-400" style="writing-mode: vertical-rl; transform: rotate(180deg);">Propiedades</span>
+            </button>
+            <div class="w-full h-full bg-white dark:bg-slate-900 border-l border-gray-300 dark:border-slate-700 p-4 overflow-y-auto flex flex-col" id="properties-panel">
+                <h3 class="font-bold text-gray-800 dark:text-gray-100 border-b dark:border-slate-700 pb-2 mb-4">Propiedades</h3>
+                <div id="no-selection-msg" class="text-sm text-gray-500 dark:text-gray-400 italic">Selecciona un componente.</div>
+                
+                <div id="prop-form" class="hidden flex flex-col gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-600 dark:text-gray-300 mb-1">Tipo Componente</label>
+                        <input type="text" id="prop-type" class="w-full text-xs border dark:border-slate-600 rounded p-1 bg-gray-50 dark:bg-slate-800 dark:text-gray-200 font-mono" disabled>
+                    </div>
+
+                    <div id="prop-dim-fields" class="hidden flex-col gap-3 p-2 bg-green-50 dark:bg-slate-800 border border-green-200 dark:border-slate-600 rounded">
+                        <div>
+                            <label class="block text-xs font-bold text-green-800 dark:text-green-300 mb-1">Longitud (mm)</label>
+                            <div class="flex gap-2">
+                                <input type="number" id="prop-longitud" class="w-full text-sm border border-green-300 dark:border-slate-500 rounded p-1 font-bold dark:bg-slate-700 dark:text-white" min="10">
+                                <button onclick="applyDimensionProperties()" class="bg-green-600 text-white text-xs px-2 rounded hover:bg-green-700 font-bold">OK</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="prop-rele-fields" class="hidden flex-col gap-3 p-2 bg-purple-50 dark:bg-slate-800 border border-purple-200 dark:border-slate-600 rounded">
+                        <div>
+                            <label class="block text-xs font-bold text-purple-800 dark:text-purple-300 mb-1">Nombre (Ej. KA13)</label>
+                            <input type="text" id="prop-rele-name" class="w-full text-sm border border-purple-300 dark:border-slate-500 rounded p-1 font-bold uppercase dark:bg-slate-700 dark:text-white" placeholder="KA?">
+                        </div>
+                        <button onclick="applyName('rele')" class="w-full bg-purple-600 text-white text-xs py-1.5 rounded hover:bg-purple-700 font-bold">Aplicar Nombre</button>
+                    </div>
+
+                    <div id="prop-climate-fields" class="hidden flex-col gap-3 p-2 bg-rose-50 dark:bg-slate-800 border border-rose-200 dark:border-slate-600 rounded">
+                        <div>
+                            <label class="block text-xs font-bold text-rose-800 dark:text-rose-300 mb-1">Nombre (Ej. TM1 / HY1)</label>
+                            <input type="text" id="prop-climate-name" class="w-full text-sm border border-rose-300 dark:border-slate-500 rounded p-1 font-bold uppercase dark:bg-slate-700 dark:text-white" placeholder="TM?">
+                        </div>
+                        <button onclick="applyName('climate')" class="w-full bg-rose-600 text-white text-xs py-1.5 rounded hover:bg-rose-700 font-bold">Aplicar Nombre</button>
+                    </div>
+
+                    <div id="prop-switch-fields" class="hidden flex-col gap-3 p-2 bg-yellow-50 dark:bg-slate-800 border border-yellow-200 dark:border-slate-600 rounded">
+                        <div>
+                            <label class="block text-xs font-bold text-yellow-800 dark:text-yellow-300 mb-1">Nombre (Ej. SW1)</label>
+                            <input type="text" id="prop-switch-name" class="w-full text-sm border border-yellow-300 dark:border-slate-500 rounded p-1 font-bold uppercase dark:bg-slate-700 dark:text-white" placeholder="SW?">
+                        </div>
+                        <button onclick="applyName('switch')" class="w-full bg-yellow-600 text-white text-xs py-1.5 rounded hover:bg-yellow-700 font-bold">Aplicar Nombre</button>
+                    </div>
+
+                    <div id="prop-converter-fields" class="hidden flex-col gap-3 p-2 bg-indigo-50 dark:bg-slate-800 border border-indigo-200 dark:border-slate-600 rounded">
+                        <div>
+                            <label class="block text-xs font-bold text-indigo-800 dark:text-indigo-300 mb-1">Nombre (Ej. CI1)</label>
+                            <input type="text" id="prop-converter-name" class="w-full text-sm border border-indigo-300 dark:border-slate-500 rounded p-1 font-bold uppercase dark:bg-slate-700 dark:text-white" placeholder="CI?">
+                        </div>
+                        <button onclick="applyName('converter')" class="w-full bg-indigo-600 text-white text-xs py-1.5 rounded hover:bg-indigo-700 font-bold">Aplicar Nombre</button>
+                    </div>
+
+                    <div id="prop-power-fields" class="hidden flex-col gap-3 p-2 bg-cyan-50 dark:bg-slate-800 border border-cyan-200 dark:border-slate-600 rounded">
+                        <div>
+                            <label class="block text-xs font-bold text-cyan-800 dark:text-cyan-300 mb-1">Nombre (Ej. G01)</label>
+                            <input type="text" id="prop-power-name" class="w-full text-sm border border-cyan-300 dark:border-slate-500 rounded p-1 font-bold uppercase dark:bg-slate-700 dark:text-white" placeholder="G?">
+                        </div>
+                        <button onclick="applyName('power')" class="w-full bg-cyan-600 text-white text-xs py-1.5 rounded hover:bg-cyan-700 font-bold">Aplicar Nombre</button>
+                    </div>
+
+                    <div id="prop-supresor-fields" class="hidden flex-col gap-3 p-2 bg-orange-50 dark:bg-slate-800 border border-orange-200 dark:border-slate-600 rounded">
+                        <div>
+                            <label class="block text-xs font-bold text-orange-800 dark:text-orange-300 mb-1">Nombre (Ej. F1)</label>
+                            <input type="text" id="prop-supresor-name" class="w-full text-sm border border-orange-300 dark:border-slate-500 rounded p-1 font-bold uppercase dark:bg-slate-700 dark:text-white" placeholder="F?">
+                        </div>
+                        <button onclick="applyName('supresor')" class="w-full bg-orange-600 text-white text-xs py-1.5 rounded hover:bg-orange-700 font-bold">Aplicar Nombre</button>
+                    </div>
+                    
+                    <div id="prop-breaker-fields" class="hidden flex-col gap-3 p-2 bg-zinc-100 dark:bg-slate-800 border border-zinc-300 dark:border-slate-600 rounded">
+                        <div>
+                            <label class="block text-xs font-bold text-zinc-800 dark:text-zinc-300 mb-1">Nombre (Ej. Q1)</label>
+                            <input type="text" id="prop-breaker-name" class="w-full text-sm border border-zinc-300 dark:border-slate-500 rounded p-1 font-bold uppercase dark:bg-slate-700 dark:text-white" placeholder="Q?">
+                        </div>
+                        <button onclick="applyName('breaker')" class="w-full bg-zinc-600 text-white text-xs py-1.5 rounded hover:bg-zinc-700 font-bold">Aplicar Nombre</button>
+                    </div>
+
+                    <div id="prop-controller-fields" class="hidden flex-col gap-3 p-2 bg-indigo-50 dark:bg-slate-800 border border-indigo-200 dark:border-slate-600 rounded">
+                        <div>
+                            <label class="block text-xs font-bold text-indigo-800 dark:text-indigo-300 mb-1">Identificador (Ej. PLC1 / MOD1.1)</label>
+                            <input type="text" id="prop-controller-name" class="w-full text-sm border border-indigo-300 dark:border-slate-500 rounded p-1 font-bold uppercase dark:bg-slate-700 dark:text-white" placeholder="PLC?">
+                        </div>
+                        <button onclick="applyName('controller')" class="w-full bg-indigo-600 text-white text-xs py-1.5 rounded hover:bg-indigo-700 font-bold">Aplicar Tag</button>
+                    </div>
+
+                    <div id="prop-bornera-fields" class="hidden flex-col gap-3 p-2 bg-blue-50 dark:bg-slate-800 border border-blue-200 dark:border-slate-600 rounded">
+                        <div id="field-conjunto">
+                            <label class="block text-xs font-bold text-blue-800 dark:text-blue-300 mb-1">Conjunto (Tope Inicio)</label>
+                            <input type="text" id="prop-conjunto" class="w-full text-sm border border-blue-300 dark:border-slate-500 rounded p-1 font-bold uppercase dark:bg-slate-700 dark:text-white" placeholder="Ej. X210">
+                        </div>
+                        <div id="field-numero">
+                            <label class="block text-xs font-bold text-blue-800 dark:text-blue-300 mb-1">Número Base Asignado</label>
+                            <input type="text" id="prop-numero" class="w-full text-sm border border-blue-300 dark:border-slate-500 rounded p-1 uppercase font-bold text-gray-700 dark:text-gray-300 dark:bg-slate-700" disabled>
+                        </div>
+                        <button onclick="applyManualProperties()" class="w-full bg-blue-600 text-white text-xs py-1.5 rounded hover:bg-blue-700 font-bold" id="btn-apply-props">Aplicar a Tope</button>
+                    </div>
+
+                    <div class="flex gap-2 mt-2">
+                        <button onclick="sendToBack()" class="w-full bg-gray-200 dark:bg-slate-700 text-gray-700 dark:text-gray-300 text-xs py-1.5 rounded hover:bg-gray-300 dark:hover:bg-slate-600 font-bold flex items-center justify-center gap-1 shadow-sm">
+                            <i data-lucide="send-to-back" class="w-4 h-4"></i> Al Fondo
+                        </button>
+                        <button onclick="bringToFront()" class="w-full bg-gray-200 dark:bg-slate-700 text-gray-700 dark:text-gray-300 text-xs py-1.5 rounded hover:bg-gray-300 dark:hover:bg-slate-600 font-bold flex items-center justify-center gap-1 shadow-sm">
+                            <i data-lucide="bring-to-front" class="w-4 h-4"></i> Al Frente
+                        </button>
+                    </div>
+
+                    <button onclick="deleteSelected()" class="w-full bg-red-600 text-white text-xs py-2 mt-4 rounded hover:bg-red-700 font-bold flex items-center justify-center gap-1 shadow-md">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i> Eliminar Seleccionado(s)
+                    </button>
+
+                </div>
+            </div>
+        </div> 
+
+        <!-- PANEL SHORCUTS -->
+        <div id="shortcuts-modal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center backdrop-blur-sm transition-opacity">
+            <div class="bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 p-6 rounded-lg shadow-2xl max-w-md w-full relative h-[80vh] flex flex-col">
+                <button onclick="toggleShortcuts()" class="absolute top-3 right-3 text-gray-500 hover:text-red-500 transition-colors">
+                    <i data-lucide="x" class="w-6 h-6"></i>
+                </button>
+                <h2 class="text-lg font-bold mb-4 text-gray-800 dark:text-white flex items-center gap-2 shrink-0">
+                    <i data-lucide="keyboard" class="w-5 h-5"></i> Atajos de Teclado
+                </h2>
+                
+                <div class="overflow-y-auto pr-2 space-y-4 text-sm text-gray-700 dark:text-gray-300 flex-1">
+                    
+                    <div>
+                        <h3 class="font-bold text-gray-900 dark:text-gray-100 mb-1 border-b dark:border-slate-700">Navegación y Vista</h3>
+                        <div class="flex justify-between py-1"><span><kbd class="bg-gray-200 dark:bg-slate-700 px-1.5 py-0.5 rounded text-xs font-bold font-mono">Espacio + Arrastrar</kbd></span><span>Mover Vista (Paneo)</span></div>
+                        <div class="flex justify-between py-1"><span><kbd class="bg-gray-200 dark:bg-slate-700 px-1.5 py-0.5 rounded text-xs font-bold font-mono">Ctrl + +</kbd> / <kbd class="bg-gray-200 dark:bg-slate-700 px-1.5 py-0.5 rounded text-xs font-bold font-mono">-</kbd></span><span>Zoom In / Zoom Out</span></div>
+                        <div class="flex justify-between py-1"><span><kbd class="bg-gray-200 dark:bg-slate-700 px-1.5 py-0.5 rounded text-xs font-bold font-mono">H</kbd></span><span>Volver al Origen (0,0)</span></div>
+                    </div>
+
+                    <div>
+                        <h3 class="font-bold text-gray-900 dark:text-gray-100 mb-1 border-b dark:border-slate-700">Edición Rápida</h3>
+                        <div class="flex justify-between py-1"><span><kbd class="bg-gray-200 dark:bg-slate-700 px-1.5 py-0.5 rounded text-xs font-bold font-mono">Ctrl + Z</kbd> / <kbd class="bg-gray-200 dark:bg-slate-700 px-1.5 py-0.5 rounded text-xs font-bold font-mono">Ctrl + Y</kbd></span><span>Deshacer / Rehacer</span></div>
+                        <div class="flex justify-between py-1"><span><kbd class="bg-gray-200 dark:bg-slate-700 px-1.5 py-0.5 rounded text-xs font-bold font-mono">Ctrl + C</kbd> / <kbd class="bg-gray-200 dark:bg-slate-700 px-1.5 py-0.5 rounded text-xs font-bold font-mono">Ctrl + V</kbd></span><span>Copiar / Pegar</span></div>
+                        <div class="flex justify-between py-1"><span><kbd class="bg-gray-200 dark:bg-slate-700 px-1.5 py-0.5 rounded text-xs font-bold font-mono">Supr</kbd> / <kbd class="bg-gray-200 dark:bg-slate-700 px-1.5 py-0.5 rounded text-xs font-bold font-mono">Backspace</kbd></span><span>Eliminar Selección</span></div>
+                    </div>
+
+                    <div>
+                        <h3 class="font-bold text-gray-900 dark:text-gray-100 mb-1 border-b dark:border-slate-700">Inserción de Equipos</h3>
+                        <div class="flex justify-between py-1"><span><kbd class="bg-gray-200 dark:bg-slate-700 px-1.5 py-0.5 rounded text-xs font-bold font-mono">Alt + T</kbd></span><span>Insertar Bornera 2 Pisos</span></div>
+                        <div class="flex justify-between py-1"><span><kbd class="bg-gray-200 dark:bg-slate-700 px-1.5 py-0.5 rounded text-xs font-bold font-mono">Alt + Q</kbd></span><span>Insertar Termomagnético</span></div>
+                        <div class="flex justify-between py-1"><span><kbd class="bg-gray-200 dark:bg-slate-700 px-1.5 py-0.5 rounded text-xs font-bold font-mono">Alt + K</kbd></span><span>Insertar Relé Base</span></div>
+                        <div class="flex justify-between py-1"><span><kbd class="bg-gray-200 dark:bg-slate-700 px-1.5 py-0.5 rounded text-xs font-bold font-mono">Alt + G</kbd></span><span>Fuente de Poder (24V)</span></div>
+                        <div class="flex justify-between py-1"><span><kbd class="bg-gray-200 dark:bg-slate-700 px-1.5 py-0.5 rounded text-xs font-bold font-mono">Alt + P</kbd></span><span>PLC Micro850 Base</span></div>
+                        <div class="flex justify-between py-1"><span><kbd class="bg-gray-200 dark:bg-slate-700 px-1.5 py-0.5 rounded text-xs font-bold font-mono">Alt + S</kbd></span><span>Switch Industrial</span></div>
+                        <div class="flex justify-between py-1"><span><kbd class="bg-gray-200 dark:bg-slate-700 px-1.5 py-0.5 rounded text-xs font-bold font-mono">Alt + F</kbd></span><span>Insertar Supresor</span></div>
+                    </div>
+
+                    <div>
+                        <h3 class="font-bold text-gray-900 dark:text-gray-100 mb-1 border-b dark:border-slate-700">Archivo y Sistema</h3>
+                        <div class="flex justify-between py-1"><span><kbd class="bg-gray-200 dark:bg-slate-700 px-1.5 py-0.5 rounded text-xs font-bold font-mono">Ctrl + S</kbd> / <kbd class="bg-gray-200 dark:bg-slate-700 px-1.5 py-0.5 rounded text-xs font-bold font-mono">Ctrl + O</kbd></span><span>Guardar / Abrir Proyecto</span></div>
+                        <div class="flex justify-between py-1"><span><kbd class="bg-gray-200 dark:bg-slate-700 px-1.5 py-0.5 rounded text-xs font-bold font-mono">Ctrl + B</kbd></span><span>Generar BOM</span></div>
+                    </div>
+                </div>
+                
+                <div class="mt-4 pt-2 border-t dark:border-slate-700 text-xs text-gray-500 text-center italic shrink-0">Presiona F1 para abrir y cerrar este menú.</div>
+            </div>
+        </div>
+    </div>
+
+    <script src="./js/config.js"></script>
+    
+    <script src="./js/canvasManager.js"></script>
+    <script src="./js/uiManager.js"></script>
+    <script src="./js/utils/railUtils.js"></script>
+    <script src="./js/utils/exportManager.js"></script>
+
+    <script src="./js/components/Estructura.js"></script>
+    <script src="./js/components/Bornera.js"></script>
+    <script src="./js/components/Rele.js"></script>
+    <script src="./js/components/Proteccion.js"></script>
+    <script src="./js/components/Equipos.js"></script>
+    <script src="./js/components/Potencia.js"></script>
+    <script src="./js/components/Conexiones.js"></script>
+    <script src="./js/components/Climatizacion.js"></script>
+    <script src="./js/components/Controladores.js"></script>
+
+    <script src="./js/utils/wireManager.js"></script>
+
+    <script src="./js/main.js"></script>
+</body>
+</html>
+</body>
+</html>
